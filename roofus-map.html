@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roofus — Safety Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #E24B4A; --red-dark: #A32D2D; --red-bg: #FCEBEB; --red-text: #791F1F;
+    --amber: #EF9F27; --amber-bg: #FAEEDA; --amber-text: #633806;
+    --green: #1D9E75; --green-bg: #E1F5EE; --green-text: #085041;
+    --blue: #378ADD; --blue-bg: #E6F1FB; --blue-text: #0C447C;
+    --purple: #7F77DD;
+    --bg: #F8F8F6; --card: #FFFFFF; --card2: #F2F1EE;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.06);
+    --text: #1A1A1A; --text2: #666; --text3: #999;
+    --map-bg: #1A1D21;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; }
+
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  /* ── HEADER ── */
+  .site-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 1px; line-height: 1; }
+  .logo span { color: var(--red); }
+  .logo-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  .live-badge { display: flex; align-items: center; gap: 6px; background: var(--card); border: 0.5px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 12px; color: var(--text2); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── STATS ROW ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: var(--card); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .stat-val { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 1px; line-height: 1; }
+  .stat-val.red { color: var(--red); }
+  .stat-val.amber { color: var(--amber); }
+  .stat-val.green { color: var(--green); }
+  .stat-val.blue { color: var(--blue); }
+  .stat-lbl { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  /* ── FILTERS ── */
+  .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-group { display: flex; align-items: center; gap: 6px; }
+  .filter-label { font-size: 11px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .chip { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--border); background: var(--card); color: var(--text2); cursor: pointer; transition: all 0.15s; font-family: 'DM Sans', sans-serif; }
+  .chip:hover { border-color: rgba(0,0,0,0.2); }
+  .chip.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  .chip-bar { background: var(--card); }
+  .chip-bar.on { background: var(--red); color: #fff; border-color: var(--red); }
+  .chip-frat { background: var(--card); }
+  .chip-frat.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .divider { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+  /* ── MAIN LAYOUT ── */
+  .main-layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-bottom: 16px; }
+  @media(max-width:800px){ .main-layout { grid-template-columns: 1fr; } }
+
+  /* ── MAP ── */
+  .map-card { background: var(--card); border: 0.5px solid var(--border); border-radius: 16px; overflow: hidden; position: relative; }
+  canvas#bigMap { display: block; width: 100%; }
+  .map-legend { position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.92); border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .leg-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+  .leg-row:last-child { margin-bottom: 0; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .tooltip-box { position: absolute; background: var(--card); border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 12px; pointer-events: none; display: none; min-width: 170px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); z-index: 20; }
+  .tt-name { font-weight: 500; font-size: 13px; margin-bottom: 6px; }
+  .tt-row { display: flex; justify-content: space-between; gap: 20px; color: var(--text2); padding: 2px 0; }
+  .tt-val { font-weight: 500; color: var(--text); }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--card); border: 0.5px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .panel-title { font-size: 12px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+
+  .rank-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer; border-radius: 8px; padding: 4px 6px; transition: background 0.1s; }
+  .rank-row:last-child { margin-bottom: 0; }
+  .rank-row:hover { background: var(--bg); }
+  .rank-row.selected { background: var(--bg); }
+  .rank-num { font-size: 11px; color: var(--text3); width: 14px; flex-shrink: 0; text-align: center; }
+  .rank-name { font-size: 12px; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-row.selected .rank-name { font-weight: 500; }
+  .rank-track { width: 70px; background: var(--bg); border-radius: 3px; height: 6px; flex-shrink: 0; overflow: hidden; }
+  .rank-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .rank-count { font-size: 12px; font-weight: 500; min-width: 22px; text-align: right; }
+
+  .sub-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .sub-row:last-child { margin-bottom: 0; }
+  .sub-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .sub-name { font-size: 12px; color: var(--text2); width: 68px; flex-shrink: 0; }
+  .sub-track { flex: 1; background: var(--bg); border-radius: 3px; height: 6px; overflow: hidden; }
+  .sub-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .sub-count { font-size: 12px; font-weight: 500; min-width: 20px; text-align: right; }
+
+  /* ── BOTTOM GRID ── */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media(max-width:700px){ .bottom-grid { grid-template-columns: 1fr; } }
+
+  /* ── HEATMAP ── */
+  .heat-grid { display: flex; flex-direction: column; gap: 3px; }
+  .heat-hour-labels { display: flex; margin-left: 32px; margin-bottom: 2px; }
+  .heat-hlbl { flex: 1; font-size: 9px; color: var(--text3); text-align: center; }
+  .heat-day-row { display: flex; align-items: center; gap: 3px; }
+  .heat-dlbl { font-size: 9px; color: var(--text3); width: 28px; flex-shrink: 0; }
+  .heat-cells { display: flex; flex: 1; gap: 3px; }
+  .heat-cell { flex: 1; height: 18px; border-radius: 3px; cursor: default; transition: opacity 0.15s; }
+  .heat-cell:hover { opacity: 0.8; }
+
+  /* ── TREND CHART ── */
+  .trend-chart-wrap { position: relative; height: 140px; }
+
+  /* ── DETAIL CARD ── */
+  .detail-card { background: var(--card); border: 0.5px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 16px; display: none; animation: fade-in 0.2s ease; }
+  .detail-card.show { display: block; }
+  @keyframes fade-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .detail-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .detail-name { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 1px; line-height: 1; }
+  .detail-addr { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .detail-right { display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 5px; }
+  .badge-h { background: var(--red-bg); color: var(--red-text); }
+  .badge-m { background: var(--amber-bg); color: var(--amber-text); }
+  .badge-l { background: var(--green-bg); color: var(--green-text); }
+  .badge-f { background: var(--blue-bg); color: var(--blue-text); }
+  .close-btn { background: none; border: 0.5px solid var(--border); border-radius: 8px; padding: 5px 12px; font-size: 12px; color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .close-btn:hover { background: var(--bg); }
+  .detail-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .ds { background: var(--bg); border-radius: 10px; padding: 12px; text-align: center; }
+  .ds-val { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; }
+  .ds-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .detail-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .detail-section-title { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .spark-row { display: flex; gap: 3px; align-items: flex-end; height: 40px; }
+  .spark-b { flex: 1; border-radius: 2px 2px 0 0; min-width: 5px; transition: height 0.3s ease; }
+  .spark-labels { display: flex; gap: 3px; margin-top: 4px; }
+  .spark-lbl { flex: 1; font-size: 9px; color: var(--text3); text-align: center; }
+
+  /* ── FOOTER ── */
+  footer { text-align: center; padding: 20px; font-size: 11px; color: var(--text3); border-top: 0.5px solid var(--border); }
+  footer strong { color: var(--red); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="site-header">
+    <div>
+      <div class="logo">roof<span>us</span></div>
+      <div class="logo-sub">Westwood + UCLA Greek Row — class demo with fictional venue reports</div>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>demo data</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val red" id="sTot">89</div><div class="stat-lbl">total reports</div></div>
+    <div class="stat-card"><div class="stat-val amber" id="sVen">11</div><div class="stat-lbl">venues flagged</div></div>
+    <div class="stat-card"><div class="stat-val red" id="sWk">14</div><div class="stat-lbl">this week</div></div>
+    <div class="stat-card"><div class="stat-val green">73%</div><div class="stat-lbl">scans came back clear</div></div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-label">Time</div>
+    <div class="filter-group">
+      <div class="chip active" onclick="setTime('all',this)">All time</div>
+      <div class="chip" onclick="setTime('30d',this)">30 days</div>
+      <div class="chip" onclick="setTime('7d',this)">7 days</div>
+    </div>
+    <div class="divider"></div>
+    <div class="filter-label">Show</div>
+    <div class="chip chip-bar on" id="tcBar" onclick="toggleType('bar')">Bars</div>
+    <div class="chip chip-frat on" id="tcFrat" onclick="toggleType('frat')">Fraternities</div>
+  </div>
+
+  <div class="main-layout">
+    <div class="map-card">
+      <canvas id="bigMap" height="420"></canvas>
+      <div class="map-legend">
+        <div class="leg-row"><div class="leg-dot" style="background:var(--red)"></div>High risk (12+)</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--amber)"></div>Medium (6–11)</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--green)"></div>Low risk (1–5)</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--blue)"></div>Fraternity</div>
+      </div>
+      <div class="tooltip-box" id="tooltip"></div>
+    </div>
+
+    <div class="right-panel">
+      <div class="panel">
+        <div class="panel-title">Reports by venue</div>
+        <div id="rankList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Substance breakdown</div>
+        <div id="subChart"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-card" id="detailCard">
+    <div class="detail-top">
+      <div>
+        <div class="detail-name" id="dName"></div>
+        <div class="detail-addr" id="dAddr"></div>
+      </div>
+      <div class="detail-right">
+        <span class="badge" id="dBadge"></span>
+        <button class="close-btn" onclick="closeDetail()">close</button>
+      </div>
+    </div>
+    <div class="detail-stats">
+      <div class="ds"><div class="ds-val" id="dTotal" style="color:var(--red)"></div><div class="ds-lbl">total reports</div></div>
+      <div class="ds"><div class="ds-val" id="dPeak"></div><div class="ds-lbl">peak nights</div></div>
+      <div class="ds"><div class="ds-val" id="dHour"></div><div class="ds-lbl">peak hours</div></div>
+      <div class="ds"><div class="ds-val" id="dTop" style="color:var(--red)"></div><div class="ds-lbl">top substance</div></div>
+    </div>
+    <div class="detail-bottom">
+      <div>
+        <div class="detail-section-title">substances detected</div>
+        <div id="dSubs"></div>
+      </div>
+      <div>
+        <div class="detail-section-title">7-week trend</div>
+        <div class="spark-row" id="dSpark"></div>
+        <div class="spark-labels"><span class="spark-lbl">7w ago</span><span class="spark-lbl"></span><span class="spark-lbl"></span><span class="spark-lbl"></span><span class="spark-lbl"></span><span class="spark-lbl"></span><span class="spark-lbl">now</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="panel">
+      <div class="panel-title">Incident heatmap — time of week</div>
+      <div class="heat-grid" id="heatmap"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Weekly incident trend — all venues</div>
+      <div class="trend-chart-wrap"><canvas id="trendChart" role="img" aria-label="Bar chart showing weekly incident trend over 8 weeks">Weekly incident counts rising from 4 to 14.</canvas></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>roof<strong>us</strong> · test yours. protect theirs. · westwood safety network · all venue reports are fictional</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const venues = [
+  { name:"The Basement",  addr:"1028 Westwood Blvd",  type:"bar",  r:22, sub:{GHB:11,Ketamine:6,Rohypnol:3,Benzo:2},  days:"Fri–Sat", peak:"11pm–2am", lx:0.38,ly:0.34, trend:[4,6,8,5,9,12,22] },
+  { name:"Dirty Laundry", addr:"1320 Westwood Blvd",  type:"bar",  r:18, sub:{GHB:8,Ketamine:7,Benzo:3,Rohypnol:0},  days:"Thu–Sat", peak:"10pm–1am", lx:0.52,ly:0.5,  trend:[2,4,5,7,9,14,18] },
+  { name:"Rocco's",       addr:"1116 Westwood Blvd",  type:"bar",  r:14, sub:{GHB:9,Ketamine:2,Benzo:2,Rohypnol:1},  days:"Fri–Sun", peak:"12am–3am", lx:0.44,ly:0.42, trend:[3,3,5,6,7,10,14] },
+  { name:"Sigma Chi",     addr:"601 Gayley Ave",       type:"frat", r:11, sub:{GHB:5,Ketamine:3,Benzo:2,Rohypnol:1},  days:"Fri–Sat", peak:"10pm–2am", lx:0.68,ly:0.26, trend:[1,2,3,4,5,8,11] },
+  { name:"Phi Psi",       addr:"550 Landfair Ave",     type:"frat", r:9,  sub:{GHB:4,Ketamine:2,Benzo:2,Rohypnol:1},  days:"Sat",     peak:"9pm–1am",  lx:0.8, ly:0.4,  trend:[1,1,2,3,4,6,9]  },
+  { name:"Sigma Nu",      addr:"615 Gayley Ave",       type:"frat", r:7,  sub:{GHB:3,Ketamine:2,Benzo:1,Rohypnol:1},  days:"Fri–Sat", peak:"11pm–2am", lx:0.72,ly:0.56, trend:[0,1,2,2,3,5,7]  },
+  { name:"SAE",           addr:"525 Landfair Ave",     type:"frat", r:6,  sub:{GHB:2,Ketamine:2,Benzo:1,Rohypnol:1},  days:"Fri–Sat", peak:"10pm–1am", lx:0.84,ly:0.3,  trend:[0,1,1,2,3,4,6]  },
+  { name:"SigEp",         addr:"645 Levering Ave",     type:"frat", r:5,  sub:{GHB:2,Ketamine:2,Benzo:1,Rohypnol:0},  days:"Sat",     peak:"10pm–12am",lx:0.62,ly:0.7,  trend:[0,0,1,2,2,3,5]  },
+  { name:"Sky Bar",       addr:"10950 Wilshire Blvd",  type:"bar",  r:4,  sub:{GHB:2,Ketamine:1,Benzo:1,Rohypnol:0},  days:"Thu–Sat", peak:"9pm–12am", lx:0.22,ly:0.58, trend:[0,1,1,1,2,3,4]  },
+  { name:"The Den",       addr:"Westwood Village",     type:"bar",  r:3,  sub:{GHB:2,Ketamine:1,Benzo:0,Rohypnol:0},  days:"Fri–Sat", peak:"10pm–1am", lx:0.14,ly:0.42, trend:[0,0,1,1,1,2,3]  },
+  { name:"Rooftop 405",   addr:"10982 Gayley Ave",     type:"bar",  r:2,  sub:{GHB:1,Ketamine:1,Benzo:0,Rohypnol:0},  days:"Fri",     peak:"8pm–11pm", lx:0.3, ly:0.76, trend:[0,0,0,1,1,1,2]  },
+];
+
+const mults = { all:1, '30d':0.68, '7d':0.22 };
+const subColors = { GHB:'#E24B4A', Ketamine:'#EF9F27', Rohypnol:'#7F77DD', Benzo:'#378ADD' };
+let curTime='all', showBars=true, showFrats=true, selIdx=null;
+let trendChartInst=null;
+
+function rpts(v){ return Math.round(v.r * mults[curTime]); }
+function rColor(v){ if(v.type==='frat') return '#378ADD'; const r=rpts(v); return r>=12?'#E24B4A':r>=6?'#EF9F27':'#1D9E75'; }
+function rRisk(v){ const r=rpts(v); return r>=12?'high risk':r>=6?'medium':'low risk'; }
+function rBadge(v){ if(v.type==='frat') return 'badge-f'; const r=rpts(v); return r>=12?'badge-h':r>=6?'badge-m':'badge-l'; }
+function visible(v){ return (v.type==='bar'&&showBars)||(v.type==='frat'&&showFrats); }
+
+function setTime(t,el){
+  curTime=t;
+  document.querySelectorAll('.chip.active').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  updateAll();
+}
+
+function toggleType(t){
+  if(t==='bar'){ showBars=!showBars; document.getElementById('tcBar').className='chip chip-bar'+(showBars?' on':''); }
+  else { showFrats=!showFrats; document.getElementById('tcFrat').className='chip chip-frat'+(showFrats?' on':''); }
+  updateAll();
+}
+
+function updateAll(){
+  const vis=venues.filter(visible);
+  const tot=vis.reduce((a,v)=>a+rpts(v),0);
+  const m=mults[curTime];
+  document.getElementById('sTot').textContent=tot;
+  document.getElementById('sVen').textContent=vis.filter(v=>rpts(v)>0).length;
+  document.getElementById('sWk').textContent=Math.round(14*m);
+  drawMap(); renderRank(); renderSubs(); renderHeat(); renderTrend();
+  if(selIdx!==null) showDetail(selIdx);
+}
+
+function drawMap(){
+  const c=document.getElementById('bigMap');
+  const W=c.offsetWidth||700; c.width=W; c.height=420;
+  const H=420; const ctx=c.getContext('2d');
+  ctx.fillStyle='#1A1D21'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#22252A'; ctx.lineWidth=0.5;
+  for(let x=0;x<W;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const roads=[
+    {x1:0.04,y1:0.44,x2:0.96,y2:0.44,lbl:'Wilshire Blvd',w:3},
+    {x1:0.04,y1:0.66,x2:0.96,y2:0.66,lbl:'Santa Monica Blvd',w:2.5},
+    {x1:0.38,y1:0.02,x2:0.38,y2:0.98,lbl:'Westwood Blvd',w:3},
+    {x1:0.63,y1:0.02,x2:0.63,y2:0.98,lbl:'Gayley Ave',w:2},
+    {x1:0.77,y1:0.02,x2:0.77,y2:0.98,lbl:'Landfair Ave',w:1.5},
+    {x1:0.88,y1:0.02,x2:0.88,y2:0.98,lbl:'Levering Ave',w:1.5},
+  ];
+  roads.forEach(r=>{
+    ctx.strokeStyle='#333A44'; ctx.lineWidth=r.w||2;
+    ctx.beginPath();ctx.moveTo(r.x1*W,r.y1*H);ctx.lineTo(r.x2*W,r.y2*H);ctx.stroke();
+    ctx.fillStyle='#5A6070'; ctx.font='10px sans-serif'; ctx.textAlign='left';
+    if(r.x1===r.x2) ctx.fillText(r.lbl, r.x1*W+4, r.y1*H+14);
+    else ctx.fillText(r.lbl, r.x1*W+6, r.y1*H-5);
+  });
+
+  venues.forEach((v,i)=>{
+    if(!visible(v)) return;
+    const r=rpts(v); if(r===0) return;
+    const x=v.lx*W, y=v.ly*H;
+    const rad=Math.max(12,Math.min(28,r*1.15)), col=rColor(v);
+    ctx.globalAlpha=0.12; ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(x,y,rad+14,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=0.25; ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(x,y,rad+7,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;
+    if(selIdx===i){
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(x,y,rad+5,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font=`bold ${Math.max(10,Math.min(16,rad*0.7))}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(r,x,y);
+    ctx.fillStyle='#C8CDD6'; ctx.font='bold 10px sans-serif'; ctx.textBaseline='top';
+    ctx.fillText(v.name,x,y+rad+5);
+  });
+  ctx.textAlign='start'; ctx.textBaseline='alphabetic'; ctx.globalAlpha=1;
+}
+
+function renderRank(){
+  const sorted=[...venues].filter(visible).sort((a,b)=>rpts(b)-rpts(a));
+  const max=rpts(sorted[0])||1;
+  document.getElementById('rankList').innerHTML=sorted.map((v,i)=>{
+    const idx=venues.indexOf(v), r=rpts(v), col=rColor(v), pct=Math.round(r/max*100);
+    return `<div class="rank-row${selIdx===idx?' selected':''}" onclick="selectV(${idx})">
+      <span class="rank-num">${i+1}</span>
+      <span class="rank-name" title="${v.name}">${v.name}</span>
+      <div class="rank-track"><div class="rank-fill" style="width:${pct}%;background:${col}"></div></div>
+      <span class="rank-count" style="color:${col}">${r}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderSubs(){
+  const totals={GHB:0,Ketamine:0,Rohypnol:0,Benzo:0};
+  venues.filter(visible).forEach(v=>{
+    const m=mults[curTime];
+    Object.keys(totals).forEach(s=>{ totals[s]+=Math.round((v.sub[s]||0)*m); });
+  });
+  const max=Math.max(...Object.values(totals))||1;
+  document.getElementById('subChart').innerHTML=Object.entries(totals).map(([s,n])=>`
+    <div class="sub-row">
+      <div class="sub-swatch" style="background:${subColors[s]}"></div>
+      <div class="sub-name">${s}</div>
+      <div class="sub-track"><div class="sub-fill" style="width:${Math.round(n/max*100)}%;background:${subColors[s]}"></div></div>
+      <div class="sub-count" style="color:${subColors[s]}">${n}</div>
+    </div>`).join('');
+}
+
+function renderHeat(){
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const hLabels=['12a','3a','6a','9a','12p','3p','6p','9p'];
+  const heat=[
+    [0,0,0,0,1,1,0,0],[0,0,0,0,1,1,0,0],[0,0,0,1,2,2,1,0],
+    [0,0,0,1,2,3,2,1],[1,1,0,1,3,5,4,3],[2,2,1,1,2,4,6,5],[1,1,0,1,2,3,3,2],
+  ];
+  const maxH=6;
+  const stops=['#1E2126','#2E1810','#5C2C10','#A35020','#E24B4A'];
+  function hcol(v){ return stops[Math.min(4,Math.floor(v/maxH*5))]; }
+  let html=`<div class="heat-hour-labels" style="margin-left:32px">${hLabels.map(l=>`<div class="heat-hlbl">${l}</div>`).join('')}</div>`;
+  days.forEach((d,di)=>{
+    html+=`<div class="heat-day-row"><div class="heat-dlbl">${d}</div><div class="heat-cells">${heat[di].map(v=>`<div class="heat-cell" style="background:${hcol(v)}" title="${v} reports"></div>`).join('')}</div></div>`;
+  });
+  document.getElementById('heatmap').innerHTML=html;
+}
+
+function renderTrend(){
+  const weeks=['8w','7w','6w','5w','4w','3w','2w','1w'];
+  const data=[4,5,6,7,8,9,12,14].map(v=>Math.round(v*mults[curTime]));
+  if(trendChartInst){ trendChartInst.destroy(); }
+  const ctx2=document.getElementById('trendChart').getContext('2d');
+  trendChartInst=new Chart(ctx2,{
+    type:'bar',
+    data:{ labels:weeks, datasets:[{ label:'Reports', data, backgroundColor: data.map((_,i)=>i===data.length-1?'#E24B4A':'#D3CFC7'), borderRadius:4, borderSkipped:false }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>`${c.raw} reports` } } },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:'#999',font:{size:11}} },
+        y:{ grid:{color:'rgba(0,0,0,0.05)'}, ticks:{color:'#999',font:{size:11}}, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function selectV(i){ selIdx=i; drawMap(); renderRank(); showDetail(i); }
+
+function showDetail(i){
+  const v=venues[i], r=rpts(v), m=mults[curTime];
+  document.getElementById('detailCard').className='detail-card show';
+  document.getElementById('dName').textContent=v.name;
+  document.getElementById('dAddr').textContent=v.addr + ' · ' + (v.type==='frat'?'fraternity':'bar');
+  document.getElementById('dTotal').textContent=r;
+  document.getElementById('dPeak').textContent=v.days;
+  document.getElementById('dHour').textContent=v.peak;
+  const topSub=Object.entries(v.sub).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('dTop').textContent=topSub[0];
+  document.getElementById('dTop').style.color=subColors[topSub[0]];
+  const badge=document.getElementById('dBadge');
+  badge.className='badge '+rBadge(v);
+  badge.textContent=v.type==='frat'?'fraternity':rRisk(v);
+  const maxSub=Math.max(...Object.values(v.sub))||1;
+  document.getElementById('dSubs').innerHTML=Object.entries(v.sub).filter(([s,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([s,n])=>{
+    const sc=Math.round(n*m);
+    return `<div class="sub-row" style="margin-bottom:7px">
+      <div class="sub-swatch" style="background:${subColors[s]}"></div>
+      <div class="sub-name">${s}</div>
+      <div class="sub-track"><div class="sub-fill" style="width:${Math.round(n/maxSub*100)}%;background:${subColors[s]}"></div></div>
+      <div class="sub-count" style="color:${subColors[s]}">${sc}</div>
+    </div>`;
+  }).join('');
+  const maxT=Math.max(...v.trend)||1;
+  document.getElementById('dSpark').innerHTML=v.trend.map((t,ti)=>{
+    const h=Math.max(3,Math.round(t/maxT*40));
+    const isLast=ti===v.trend.length-1;
+    return `<div class="spark-b" style="height:${h}px;background:${isLast?'#E24B4A':'#D3CFC7'}"></div>`;
+  }).join('');
+  document.getElementById('detailCard').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function closeDetail(){ selIdx=null; document.getElementById('detailCard').className='detail-card'; drawMap(); renderRank(); }
+
+const canvas=document.getElementById('bigMap');
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const mx=(e.clientX-rect.left)*(canvas.width/rect.width);
+  const my=(e.clientY-rect.top)*(canvas.height/rect.height);
+  const W=canvas.width, H=420;
+  let hit=null;
+  venues.forEach((v,i)=>{ if(!visible(v)) return; const r=rpts(v); if(!r) return; const x=v.lx*W,y=v.ly*H,rad=Math.max(12,Math.min(28,r*1.15)); if(Math.hypot(mx-x,my-y)<rad+10) hit={v,i}; });
+  const tt=document.getElementById('tooltip');
+  if(hit){
+    const {v}=hit, r=rpts(v), m=mults[curTime];
+    const topSub=Object.entries(v.sub).sort((a,b)=>b[1]-a[1])[0];
+    tt.style.display='block';
+    const tx=Math.min(e.offsetX+14,rect.width-185), ty=Math.max(e.offsetY-80,8);
+    tt.style.left=tx+'px'; tt.style.top=ty+'px';
+    tt.innerHTML=`<div class="tt-name">${v.name}</div>
+      <div class="tt-row"><span>type</span><span class="tt-val">${v.type}</span></div>
+      <div class="tt-row"><span>reports</span><span class="tt-val" style="color:#E24B4A">${r}</span></div>
+      <div class="tt-row"><span>top substance</span><span class="tt-val" style="color:${subColors[topSub[0]]}">${topSub[0]}</span></div>
+      <div class="tt-row"><span>peak</span><span class="tt-val">${v.peak}</span></div>
+      <div class="tt-row"><span>nights</span><span class="tt-val">${v.days}</span></div>`;
+    canvas.style.cursor='pointer';
+  } else {
+    tt.style.display='none'; canvas.style.cursor='default';
+  }
+});
+canvas.addEventListener('mouseleave',()=>{ document.getElementById('tooltip').style.display='none'; });
+canvas.addEventListener('click',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const mx=(e.clientX-rect.left)*(canvas.width/rect.width);
+  const my=(e.clientY-rect.top)*(canvas.height/rect.height);
+  const W=canvas.width, H=420;
+  venues.forEach((v,i)=>{ if(!visible(v)) return; const r=rpts(v); if(!r) return; const x=v.lx*W,y=v.ly*H,rad=Math.max(12,Math.min(28,r*1.15)); if(Math.hypot(mx-x,my-y)<rad+10) selectV(i); });
+});
+
+window.addEventListener('load',()=>{ drawMap(); renderRank(); renderSubs(); renderHeat(); renderTrend(); });
+window.addEventListener('resize',()=>{ drawMap(); });
+</script>
+</body>
+</html>
